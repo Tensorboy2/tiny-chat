@@ -1,70 +1,63 @@
-# Getting Started with Create React App
+# Tiny Chat
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+A small transformer language model, trained from scratch on a laptop CPU and running entirely in the browser
+with a hand-written forward pass. There's no server and no ML library at inference time.
 
-## Available Scripts
+**Live demo:** https://tensorboy2.github.io/tiny-chat/
 
-In the project directory, you can run:
+Ask it for a story ("Tell me a story about a dragon", "Write a story using the words jump, ball and happy")
+and it writes one. Click any word in the answer to see which tokens the model was choosing between, and
+where its attention went.
 
-### `npm start`
+## How it works
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+```
+training/            Python: data, tokenizer, model, training, export
+  prepare.py         TinyStoriesInstruct -> (prompt, story) pairs, BPE tokenizer, packed token streams
+  model.py           the GPT: pre-norm RMSNorm, learned positions, causal attention, GELU MLP, tied embeddings
+  train.py           training loop (CPU-friendly; loss only on the answer tokens)
+  export.py          checkpoint -> float16 weights + manifest + tokenizer + parity fixtures
+src/model/           JavaScript: the same model, by hand
+  tokenizer.js       byte-level BPE, identical output to HuggingFace `tokenizers`
+  gpt.js             forward pass with a key/value cache, sampling (temperature, top-k)
+  worker.js          runs the model in a Web Worker and streams tokens, candidates and attention
+test/parity.mjs      checks the JS implementation against PyTorch reference values
+```
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+**Data.** Each TinyStoriesInstruct record (a story plus its summary, required words and features such as
+"dialogue" or "plot twist") is turned into a request like *"Write a story using the words oak, gloomy and
+quit"* with the story as the answer, encoded as `<|user|> request <|assistant|> story <|endoftext|>`.
 
-### `npm test`
+**Model.** 3.4M parameters: 6 layers, 6 heads, width 192, 4096-token vocabulary, 256-token context.
+Trained for 7000 steps (~57M tokens) on a 16-thread laptop CPU in about 2.5 hours.
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+**Inference.** The weights ship as 7 MB of float16. The browser runs one token at a time against a
+key/value cache. `npm test` checks that tokenization matches HuggingFace exactly and that logits match
+PyTorch to within 1e-5.
 
-### `npm run build`
+### Limits
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+It has only ever read simple children's stories, so whatever you ask, you get a simple story, and it
+doesn't remember earlier messages. A larger conversational version is in progress.
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+## Running it
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+```sh
+npm install
+npm run dev        # http://localhost:5173/tiny-chat/
+npm test           # JS <-> PyTorch parity check
+```
 
-### `npm run eject`
+Retraining (Python 3.10+, `torch`, `datasets`, `tokenizers`, `numpy`):
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+```sh
+cd training
+python prepare.py --stories 300000   # downloads data, trains tokenizer (~5 min)
+python train.py --steps 7000 --compile
+python export.py                      # writes public/model/ and test/fixtures.json
+```
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+## Credits
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+- Training data: [TinyStories / TinyStoriesInstruct](https://huggingface.co/datasets/roneneldan/TinyStoriesInstruct)
+  by Ronen Eldan and Yuanzhi Li ([paper](https://arxiv.org/abs/2305.07759)), CDLA-Sharing-1.0.
