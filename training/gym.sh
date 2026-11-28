@@ -18,7 +18,8 @@ pid() { pgrep -f "train.py --data data_chat" | head -1 || true; }
 case "${1:-status}" in
   start)
     if [ -n "$(pid)" ]; then echo "already running (pid $(pid))"; exit 0; fi
-    setsid nohup python3 train.py "${MODEL[@]}" --steps 0 --threads 12 --nice 10 \
+    # nice from the start, so every thread (including NumPy's helper pool) runs at low priority
+    setsid nohup nice -n 10 python3 train.py "${MODEL[@]}" --steps 0 --threads 12 \
       --eval_every 500 --compile --resume >> "$LOG" 2>&1 < /dev/null &
     sleep 2
     echo "started (pid $(pid)); log: training/$LOG"
