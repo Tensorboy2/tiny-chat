@@ -7,4 +7,6 @@ dist/
 training/data/
 training/checkpoints/
 training/*.log
+training/checkpoints_chat/
+training/data_chat/
 __pycache__/

@@ -6,10 +6,10 @@ Writes to ../public/model/:
   tokenizer.json  {vocab: [token strings by id], merges: [[a, b], ...], specials}
 and to ../test/fixtures.json: tokenizer + logits reference values for the JS parity test.
 
-Usage: python export.py [checkpoints/best.pt]
+Usage: python export.py [--ckpt checkpoints/best.pt] [--data data] [--out public/model]
 """
+import argparse
 import json
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -19,13 +19,18 @@ from tokenizers import Tokenizer
 from model import GPT, Config
 
 HERE = Path(__file__).parent
-OUT = HERE.parent / "public" / "model"
 FIXTURES = HERE.parent / "test" / "fixtures.json"
 USER, ASSISTANT = 1, 2
 
 
 def main():
-    ckpt = torch.load(sys.argv[1] if len(sys.argv) > 1 else HERE / "checkpoints" / "best.pt")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--ckpt", default=str(HERE / "checkpoints" / "best.pt"))
+    ap.add_argument("--data", default="data", help="directory (under training/) holding tokenizer.json")
+    ap.add_argument("--out", default=str(HERE.parent / "public" / "model"))
+    args = ap.parse_args()
+    OUT = Path(args.out)
+    ckpt = torch.load(args.ckpt)
     cfg = Config(**ckpt["config"])
     model = GPT(cfg)
     model.load_state_dict(ckpt["model"])
@@ -48,7 +53,7 @@ def main():
                 "val_loss": ckpt.get("val_loss"), "step": ckpt.get("step")}
     (OUT / "manifest.json").write_text(json.dumps(manifest))
 
-    tok_json = json.loads((HERE / "data" / "tokenizer.json").read_text())
+    tok_json = json.loads((HERE / args.data / "tokenizer.json").read_text())
     vocab = tok_json["model"]["vocab"]
     by_id = [None] * len(vocab)
     for t, i in vocab.items():
@@ -58,7 +63,7 @@ def main():
     (OUT / "tokenizer.json").write_text(json.dumps({"vocab": by_id, "merges": merges, "specials": specials},
                                                    ensure_ascii=False, separators=(",", ":")))
 
-    tok = Tokenizer.from_file(str(HERE / "data" / "tokenizer.json"))
+    tok = Tokenizer.from_file(str(HERE / args.data / "tokenizer.json"))
     texts = ["Tell me a story about a dragon.", "Once upon a time, Lily's dog \"Max\" ran 123 miles!!",
              "  spaces   and\nnewlines\n\n", "Ünïcödé café — naïve 😀 emoji", "it's they're we've I'm you'll he'd"]
     tok_cases = [{"text": t, "ids": tok.encode(t).ids} for t in texts]
