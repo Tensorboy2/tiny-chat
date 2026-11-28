@@ -101,10 +101,18 @@ export default function App() {
             settings={settings}
             onSettings={setSettings}
           />
-          <p className="footnote">
-            Each message is answered on its own; the model has no memory of the conversation. It has only ever read
-            simple stories, so whatever you ask, you get a story.
-          </p>
+          <div className="version-notes">
+            <p>
+              <strong>Version 1: a story machine.</strong> This model has only ever read children&rsquo;s stories, so
+              every message gets a story, even &ldquo;hello&rdquo;. Each message is answered on its own, without
+              memory of the conversation.
+            </p>
+            <p>
+              <strong>In progress: version 2.</strong> A larger model, trained from scratch on child-level
+              conversations as well as stories, that replies to greetings and questions, remembers what you said, and
+              says &ldquo;I don&rsquo;t know&rdquo; when it doesn&rsquo;t.
+            </p>
+          </div>
         </section>
 
         <Inspector message={selectedMessage} index={selected?.index} info={model.info} />

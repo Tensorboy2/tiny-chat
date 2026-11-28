@@ -37,8 +37,13 @@ PyTorch to within 1e-5.
 
 ### Limits
 
-It has only ever read simple children's stories, so whatever you ask, you get a simple story, and it
-doesn't remember earlier messages. A larger conversational version is in progress.
+Version 1 has only ever read simple children's stories, so whatever you ask (even "hello") you get a
+simple story, and it doesn't remember earlier messages.
+
+Version 2 is in progress: a larger model trained from scratch on child-level conversations
+([TinyDialogues](https://huggingface.co/datasets/styfeng/TinyDialogues)) as well as stories, which
+answers greetings and questions, keeps track of the conversation, and is trained to say "I don't know"
+about anything outside its small world (`training/prepare_chat.py`, `training/refusals.py`).
 
 ## Running it
 

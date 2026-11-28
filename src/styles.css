@@ -165,7 +165,10 @@ button.link { background: none; border: 0; padding: 0; color: var(--accent); cur
 .settings label > span { display: flex; justify-content: space-between; color: var(--fg); }
 .settings input[type='range'] { accent-color: var(--accent); }
 
-.footnote { font-size: 0.8rem; color: var(--muted); margin: 0; padding: 0 1.25rem 1rem; }
+.version-notes { padding: 0 1.25rem 1rem; font-size: 0.8rem; color: var(--muted); }
+.version-notes p { margin: 0 0 0.4rem; }
+.version-notes p:last-child { margin-bottom: 0; }
+.version-notes strong { color: var(--fg); font-weight: 600; }
 
 /* ---------- inspector ---------- */
 .inspector {
