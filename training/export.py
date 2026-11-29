@@ -1,10 +1,11 @@
 """Export a checkpoint for the browser.
 
-Writes to ../public/model/:
+Writes to ../public/model/ (or --out):
   weights.bin     all tensors as little-endian float16, concatenated
   manifest.json   config + {name: [offset, shape]} (offset in float16 elements)
   tokenizer.json  {vocab: [token strings by id], merges: [[a, b], ...], specials}
-and to ../test/fixtures.json: tokenizer + logits reference values for the JS parity test.
+and to ../test/fixtures.json (fixtures-<out name>.json for other outputs): tokenizer + logits reference
+values for the JS parity test.
 
 Usage: python export.py [--ckpt checkpoints/best.pt] [--data data] [--out public/model]
 """
@@ -19,7 +20,7 @@ from tokenizers import Tokenizer
 from model import GPT, Config
 
 HERE = Path(__file__).parent
-FIXTURES = HERE.parent / "test" / "fixtures.json"
+TEST = HERE.parent / "test"
 USER, ASSISTANT = 1, 2
 
 
@@ -36,7 +37,8 @@ def main():
     model.load_state_dict(ckpt["model"])
     model.eval()
     OUT.mkdir(parents=True, exist_ok=True)
-    FIXTURES.parent.mkdir(exist_ok=True)
+    FIXTURES = TEST / ("fixtures.json" if OUT.name == "model" else f"fixtures-{OUT.name}.json")
+    TEST.mkdir(exist_ok=True)
 
     # Round weights to fp16 *in the model too*, so the fixtures match what the browser sees.
     tensors, offset, chunks = {}, 0, []

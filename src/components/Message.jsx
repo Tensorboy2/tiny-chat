@@ -28,7 +28,8 @@ export default function Message({ message, selectedIndex, onSelect }) {
         {streaming && <span className="cursor" aria-hidden="true" />}
       </p>
       <p className="meta">
-        {message.truncated && 'Your prompt was shortened to fit. '}
+        {message.truncated && 'Your message was shortened to fit. '}
+        {message.forgotten > 0 && 'The start of the conversation no longer fits in its memory. '}
         {STATUS_NOTE[message.status]}
         {!streaming && message.tokensPerSecond > 0 && (
           <span>

@@ -88,9 +88,10 @@ export class GPT {
   /**
    * Feed one token at position `pos` (0-based; earlier positions must already be in the cache).
    * @returns {{logits: Float32Array, attention: Float32Array | null}}
-   *   attention is [layer][head][0..pos] flattened, if requested.
+   *   attention is [layer][head][0..pos] flattened, if requested. Skip the logits (the most expensive
+   *   single product) with wantLogits = false when only filling the cache.
    */
-  step(token, pos, wantAttention = false) {
+  step(token, pos, wantAttention = false, wantLogits = true) {
     const { d_model: C, n_heads: H, vocab_size: V, ctx } = this.config;
     if (pos >= ctx) throw new Error(`position ${pos} exceeds context ${ctx}`);
     const hd = C / H;
@@ -138,6 +139,7 @@ export class GPT {
       for (let i = 0; i < C; i++) x[i] += tmp[i];
     });
 
+    if (!wantLogits) return { logits: null, attention };
     rmsnorm(h, x, this.normF);
     matvec(this.logits, this.tokEmb, h, V, C);
     return { logits: this.logits, attention };

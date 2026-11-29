@@ -41,7 +41,12 @@ function reducer(state, action) {
     case 'start':
       return {
         ...state,
-        messages: update(state.messages, action.id, (m) => ({ ...m, context: action.context, truncated: action.truncated })),
+        messages: update(state.messages, action.id, (m) => ({
+          ...m,
+          context: action.context,
+          truncated: action.truncated,
+          forgotten: action.forgotten,
+        })),
       };
     case 'token':
       return {
@@ -70,16 +75,25 @@ function reducer(state, action) {
       };
     case 'clear':
       return { ...state, messages: [] };
+    case 'reset':
+      return initial;
     default:
       return state;
   }
 }
 
-export function useModel() {
+/**
+ * @param {string} url    directory holding manifest.json, tokenizer.json and weights.bin
+ * @param {boolean} chat  send the conversation so far with each message (v2), or each message alone (v1)
+ */
+export function useModel(url, chat) {
   const [state, dispatch] = useReducer(reducer, initial);
   const worker = useRef(null);
+  const messages = useRef(state.messages);
+  messages.current = state.messages;
 
   useEffect(() => {
+    dispatch({ type: 'reset' });
     const w = new Worker(new URL('./model/worker.js', import.meta.url), { type: 'module' });
     w.onmessage = ({ data }) => dispatch(data);
     // Module-worker load failures arrive as an ErrorEvent without a message in some browsers.
@@ -87,21 +101,25 @@ export function useModel() {
       e.preventDefault();
       dispatch({ type: 'error', message: e.message || 'The model worker failed to start.' });
     };
-    w.postMessage({ type: 'load', base: import.meta.env.BASE_URL });
+    w.postMessage({ type: 'load', url });
     worker.current = w;
     const watchdog = setTimeout(() => dispatch({ type: 'timeout' }), 60_000);
     return () => {
       clearTimeout(watchdog);
       w.terminate();
     };
-  }, []);
+  }, [url]);
 
-  const ask = useCallback((prompt, { temperature, topK }) => {
-    const id = nextId++;
-    dispatch({ type: 'ask', id, userId: nextId++, prompt });
-    worker.current.postMessage({ type: 'generate', id, prompt, temperature, topK });
-    return id;
-  }, []);
+  const ask = useCallback(
+    (prompt, { temperature, topK }) => {
+      const id = nextId++;
+      const turns = chat ? messages.current.map(({ role, text }) => ({ role, text })) : [];
+      dispatch({ type: 'ask', id, userId: nextId++, prompt });
+      worker.current.postMessage({ type: 'generate', id, turns, prompt, temperature, topK });
+      return id;
+    },
+    [chat],
+  );
 
   const stop = useCallback(() => worker.current?.postMessage({ type: 'stop' }), []);
   const clear = useCallback(() => dispatch({ type: 'clear' }), []);

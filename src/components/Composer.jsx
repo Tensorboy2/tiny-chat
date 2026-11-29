@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-export default function Composer({ disabled, busy, onSend, onStop, onClear, canClear, settings, onSettings }) {
+export default function Composer({ disabled, busy, placeholder, onSend, onStop, onClear, canClear, settings, onSettings }) {
   const [text, setText] = useState('');
 
   const submit = (e) => {
@@ -17,7 +17,7 @@ export default function Composer({ disabled, busy, onSend, onStop, onClear, canC
           rows={1}
           value={text}
           disabled={disabled}
-          placeholder="Ask for a story…"
+          placeholder={placeholder}
           aria-label="Message"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {

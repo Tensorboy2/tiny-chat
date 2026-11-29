@@ -40,10 +40,14 @@ PyTorch to within 1e-5.
 Version 1 has only ever read simple children's stories, so whatever you ask (even "hello") you get a
 simple story, and it doesn't remember earlier messages.
 
-Version 2 is in progress: a larger model trained from scratch on child-level conversations
-([TinyDialogues](https://huggingface.co/datasets/styfeng/TinyDialogues)) as well as stories, which
-answers greetings and questions, keeps track of the conversation, and is trained to say "I don't know"
-about anything outside its small world (`training/prepare_chat.py`, `training/refusals.py`).
+Version 2 (the default **Chat** mode; v1 is under **Stories**) is an 8.4M-parameter model trained from
+scratch on child-level conversations ([TinyDialogues](https://huggingface.co/datasets/styfeng/TinyDialogues))
+as well as stories. It answers greetings and questions, keeps the conversation in its 512-token context,
+and is trained to say "I don't know" about anything outside its small world (`training/prepare_chat.py`,
+`training/refusals.py`). It's trained continuously at low priority (`training/gym.sh`), and releases are
+branched off with a short learning-rate cool-down. The current release is a preview from step 6300
+(validation loss 2.12). Known gap: the "I don't know" is reliable as a first message, but rarely fires
+in the middle of a conversation, because every refusal example was a one-question conversation.
 
 ## Running it
 
@@ -60,6 +64,7 @@ cd training
 python prepare.py --stories 300000   # downloads data, trains tokenizer (~5 min)
 python train.py --steps 7000 --compile
 python export.py                      # writes public/model/ and test/fixtures.json
+./gym.sh start                        # v2: continuous training; ./gym.sh release exports public/model-chat/
 ```
 
 ## Credits
