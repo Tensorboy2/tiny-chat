@@ -49,6 +49,11 @@ branched off with a short learning-rate cool-down. The current release is a prev
 (validation loss 2.12). Known gap: the "I don't know" is reliable as a first message, but rarely fires
 in the middle of a conversation, because every refusal example was a one-question conversation.
 
+Version 3 is training: the same 8.4M parameters per token, but every MLP is a mixture of 4 experts
+(21M parameters in total, top-1 routing), trained on the v2 data plus
+[DailyDialog](https://huggingface.co/datasets/li2017dailydialog/daily_dialog) (CC BY-NC-SA 4.0) and
+"I don't know" examples placed mid-conversation (`training/prepare_v3.py`).
+
 ## Running it
 
 ```sh

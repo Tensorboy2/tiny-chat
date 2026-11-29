@@ -12,6 +12,7 @@ Examples
   v2 gym:   python train.py --data data_chat --ckpt checkpoints_chat --schedule wsd --steps 0 \
                 --d_model 256 --n_layers 8 --n_heads 8 --ctx 512 --threads 12 --nice 10 --compile --resume
   release:  python train.py --data data_chat --ckpt checkpoints_chat --schedule wsd --release 400 ... (same model args)
+  v3:       ./gym.sh start (mixture of experts, data_v3 from prepare_v3.py; see gym.sh)
 """
 import argparse
 import json
@@ -144,6 +145,8 @@ def main():
     ap.add_argument("--n_layers", type=int, default=6)
     ap.add_argument("--n_heads", type=int, default=6)
     ap.add_argument("--ctx", type=int, default=256)
+    ap.add_argument("--n_experts", type=int, default=0, help="v3: mixture of experts in every MLP (0 = dense)")
+    ap.add_argument("--aux", type=float, default=0.01, help="load-balancing loss weight (MoE only)")
     ap.add_argument("--threads", type=int, default=16)
     ap.add_argument("--nice", type=int, default=0, help="lower CPU priority so the machine stays usable")
     ap.add_argument("--compile", action="store_true")
@@ -160,9 +163,9 @@ def main():
     ckpt_dir.mkdir(exist_ok=True)
     tok = Tokenizer.from_file(str(data_dir / "tokenizer.json"))
     cfg = Config(vocab_size=tok.get_vocab_size(), ctx=args.ctx, d_model=args.d_model,
-                 n_layers=args.n_layers, n_heads=args.n_heads)
+                 n_layers=args.n_layers, n_heads=args.n_heads, n_experts=args.n_experts)
     model = GPT(cfg)
-    print(f"{model.num_params() / 1e6:.2f}M parameters, config {cfg}")
+    print(f"{model.num_params() / 1e6:.2f}M parameters ({model.active_params() / 1e6:.2f}M per token), config {cfg}")
 
     decay = [p for p in model.parameters() if p.dim() >= 2]
     no_decay = [p for p in model.parameters() if p.dim() < 2]
@@ -204,9 +207,10 @@ def main():
         for g in opt.param_groups:
             g["lr"] = lr_at(step)
         x, y = train.batch(args.bs)
-        loss = F.cross_entropy(fwd(x).flatten(0, 1), y.flatten(), ignore_index=-100)
+        logits, aux = fwd(x, return_aux=True)
+        loss = F.cross_entropy(logits.flatten(0, 1), y.flatten(), ignore_index=-100)
         opt.zero_grad(set_to_none=True)
-        loss.backward()
+        (loss + args.aux * aux).backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
         step += 1
@@ -214,7 +218,8 @@ def main():
 
         if step % 50 == 0:
             dt = time.time() - t0
-            print(f"step {step:6d} | loss {loss.item():.3f} | lr {lr_at(step):.2e} | "
+            moe = f" | balance {aux.item():.3f}" if cfg.n_experts else ""
+            print(f"step {step:6d} | loss {loss.item():.3f}{moe} | lr {lr_at(step):.2e} | "
                   f"{tokens / dt:,.0f} tok/s | {dt / 60:.1f} min", flush=True)
 
         if step % args.eval_every == 0 or step == end:

@@ -10,3 +10,5 @@ training/*.log
 training/checkpoints_chat/
 training/data_chat/
 __pycache__/
+training/data_v3
+training/checkpoints_v3
